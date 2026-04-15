@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grooming Analytics - Full Detail A4</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --accent: #6366f1;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --bg-gradient: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%);
+            --glass: rgba(255, 255, 255, 0.98);
+        }
+        
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        
+        body { 
+            font-family: 'Sarabun', sans-serif; 
+            background: var(--bg-gradient);
+            margin: 0; padding: 10px 0; color: #1e293b;
+            display: flex; justify-content: center;
+        }
+
+        #reportContainer { 
+            width: 210mm;
+            min-height: 297mm;
+            background: #fff9f9;
+            padding: 5mm; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .header-section {
+            display: flex; justify-content: space-between; align-items: center;
+            background: linear-gradient(90deg, #334155 0%, #1e293b 100%);
+            padding: 8px 15px; border-radius: 6px; margin-bottom: 8px; color: white;
+        }
+        .title-area h1 { margin: 0; font-size: 15px; font-weight: 800; }
+        .title-area p { margin: 0; font-size: 9px; color: #cbd5e1; }
+
+        .btn-group { display: flex; gap: 5px; }
+        .btn { 
+            padding: 5px 10px; border-radius: 4px; border: none; 
+            color: white; cursor: pointer; font-weight: 700; font-size: 9px;
+        }
+        .btn-import { background: var(--accent); }
+        .btn-reset { background: #64748b; }
+        .btn-jpeg { background: #d946ef; }
+        .btn-print { background: #0ea5e9; }
+
+        .top-info {
+            display: grid; grid-template-columns: 1fr 140px; gap: 8px; margin-bottom: 8px;
+        }
+        .info-bar {
+            display: flex; align-items: center; gap: 12px;
+            background: white; padding: 6px 12px; border-radius: 6px;
+            font-size: 11px; font-weight: 700; border: 1px solid #ffe4e6;
+        }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+        .stat-card {
+            padding: 8px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .card-total { background: #eef2ff; color: var(--accent); border: 1px solid #c7d2fe; }
+        .card-pass { background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
+        .card-fail { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+        .card-avg { background: #fffbeb; color: var(--warning); border: 1px solid #fef3c7; }
+
+        .stat-card .label { font-size: 9px; font-weight: 800; display: block; margin-bottom: 1px; }
+        .stat-card .value { font-size: 20px; font-weight: 800; display: block; }
+
+        .chart-container {
+            background: white; border-radius: 8px; height: 80px; border: 1px solid #ffe4e6;
+        }
+
+        .table-box { background: white; border-radius: 6px; overflow: hidden; border: 1px solid #ffe4e6; }
+        table { width: 100%; border-collapse: collapse; font-size: 9px; table-layout: fixed; }
+        thead th { 
+            background: #fff1f2; padding: 6px 4px; color: #9f1239; font-weight: 800; border-bottom: 2px solid #fecdd3;
+        }
+        
+        tbody td { 
+            padding: 5px 4px; border-bottom: 1px solid #fff1f2; 
+            vertical-align: top;
+            word-wrap: break-word; /* เปิดให้คำยาวตัดขึ้นบรรทัดใหม่ได้ */
+            overflow: visible; 
+            white-space: normal; /* ยกเลิกบรรทัดเดียว เพื่อให้เห็นข้อมูลครบ */
+        }
+        
+        .name-cell { font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .status-badge {
+            padding: 1px 4px; border-radius: 3px; font-size: 8px; font-weight: 800;
+            display: inline-block; width: 42px; text-align: center;
+        }
+        .pass-badge { background: #ecfdf5; color: #059669; border: 1px solid #10b981; }
+        .fail-badge { background: #fef2f2; color: #dc2626; border: 1px solid #ef4444; }
+
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body { background: white !important; padding: 0; }
+            #reportContainer { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 5mm; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="reportContainer">
+    <div class="header-section">
+        <div class="title-area">
+            <h1>📊 สรุปรายงานการตรวจสอบ Grooming</h1>
+            <p>ระบบแดชบอร์ดมาตรฐานพนักงาน (Full Detail Edition)</p>
+        </div>
+        <div class="btn-group no-print">
+            <input type="file" id="fileIn" style="display:none" onchange="handleExcel(event)">
+            <button class="btn btn-import" onclick="document.getElementById('fileIn').click()">นำเข้า</button>
+            <button class="btn btn-reset" onclick="resetData()">ล้าง</button>
+            <button class="btn btn-jpeg" onclick="downloadJPG()">SAVE JPEG</button>
+            <button class="btn btn-print" onclick="window.print()">PRINT A4</button>
+        </div>
+    </div>
+
+    <div class="top-info">
+        <div class="info-bar">
+            <span>📅 วันที่ตรวจ: <span id="dateDisplay" contenteditable="true" style="color:var(--accent);">--/--/----</span></span>
+            <span>⏱️ กะ: 
+                <select id="shiftFilter" onchange="filterData()" style="border:none; font-weight:800; color:var(--accent); background:transparent; font-family:'Sarabun'; cursor:pointer; font-size:11px;">
+                    <option value="ทั้งหมด">ทั้งหมด</option>
+                    <option value="กะกลางวัน">กะกลางวัน</option>
+                    <option value="กะกลางคืน">กะกลางคืน</option>
+                </select>
+            </span>
+        </div>
+        <div class="chart-container">
+            <canvas id="groomingChart"></canvas>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card card-total">
+            <span class="label">ตรวจทั้งหมด</span>
+            <span class="value" id="statTotal">0</span>
+        </div>
+        <div class="stat-card card-pass">
+            <span class="label">ผ่านเกณฑ์</span>
+            <span class="value" id="statPass">0</span>
+        </div>
+        <div class="stat-card card-fail">
+            <span class="label">ไม่ผ่าน</span>
+            <span class="value" id="statFail">0</span>
+        </div>
+        <div class="stat-card card-avg">
+            <span class="label">คะแนนเฉลี่ย</span>
+            <span class="value" id="statAvg">0.0</span>
+        </div>
+    </div>
+
+    <div class="table-box">
+        <table id="mainTable">
+            <thead>
+                <tr>
+                    <th style="width: 10%;">วันที่</th>
+                    <th style="width: 8%;">รหัส</th>
+                    <th style="width: 15%;">ชื่อ-นามสกุล</th>
+                    <th style="width: 6%; text-align:center;">แต้ม</th>
+                    <th style="width: 21%;">หัวข้อที่ผ่าน</th>
+                    <th style="width: 21%;">หัวข้อที่ไม่ผ่าน</th>
+                    <th style="width: 11%;">หมายเหตุ</th>
+                    <th style="width: 8%; text-align:center;">สถานะ</th>
+                </tr>
+            </thead>
+            <tbody id="tBody">
+                <tr><td colspan="8" style="text-align:center; padding:30px; color:#94a3b8;">รอข้อมูลจาก Excel...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- คงฟังชั่นเดิม 100% (ห้ามแก้ไข) ---
+    let myChart;
+    let rawData = [];
+
+    window.onload = function() {
+        document.getElementById('dateDisplay').innerText = new Date().toLocaleDateString('th-TH');
+        initChart(0, 0);
+    };
+
+    function resetData() {
+        if(confirm("ล้างข้อมูล?")) {
+            rawData = [];
+            document.getElementById('tBody').innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:#94a3b8;">รอข้อมูลจาก Excel...</td></tr>';
+            updateStats([]);
+        }
+    }
+
+    function handleExcel(e) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, {type: 'array', cellDates: true});
+            rawData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+            filterData();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function filterData() {
+        const selectedShift = document.getElementById('shiftFilter').value;
+        let filtered = (selectedShift === 'ทั้งหมด') ? rawData : rawData.filter(row => {
+            let val = (row['กะ'] || row['กะงาน'] || row['Shift'] || "").toString().trim();
+            if (selectedShift === "กะกลางวัน") return val.includes("กลางวัน") || val.toLowerCase() === "day";
+            if (selectedShift === "กะกลางคืน") return val.includes("กลางคืน") || val.toLowerCase() === "night";
+            return false;
+        });
+        renderTable(filtered);
+        updateStats(filtered);
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('tBody');
+        tbody.innerHTML = '';
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">ไม่พบข้อมูล</td></tr>';
+            return;
+        }
+        data.forEach(row => {
+            const isPass = (row['สถานะ'] || "").toString().trim() === 'ผ่าน';
+            const failDetail = (row['หัวข้อที่ไม่ผ่าน'] || '-').toString();
+            const passDetail = (row['หัวข้อที่ผ่าน'] || '-').toString();
+            
+            // --- แก้ไขจุดที่ 1: การแสดงผลวันที่ (เฉพาะ วว/ดด/ปปปป) ---
+            let rawDate = row['วันที่ตรวจ'] || row['วันที่'] || '-';
+            let dateStr = rawDate;
+            if (rawDate instanceof Date) {
+                // ใช้รูปแบบไทย วว/ดด/ปปปป
+                dateStr = rawDate.toLocaleDateString('th-TH', {day:'2-digit', month:'2-digit', year:'numeric'});
+            } else if (typeof rawDate === 'string' && rawDate.includes('T')) {
+                // กรณีมาเป็น ISO String
+                dateStr = new Date(rawDate).toLocaleDateString('th-TH', {day:'2-digit', month:'2-digit', year:'numeric'});
+            }
+
+            tbody.insertAdjacentHTML('beforeend', `
+                <tr>
+                    <td>${dateStr}</td>
+                    <td style="font-weight:700;">${row['รหัส'] || row['รหัสพนักงาน'] || '-'}</td>
+                    <td class="name-cell">${row['ชื่อ'] || row['ชื่อ-นามสกุล'] || ''}</td>
+                    <td style="text-align:center; font-weight:800;">${row['คะแนน'] || 0}</td>
+                    <td style="color:#059669; font-size:8.5px;">${passDetail}</td>
+                    <td style="color:#b91c1c; font-weight:600; font-size:8.5px;">${failDetail}</td>
+                    <td style="font-size:8.5px;">${row['หมายเหตุ'] || '-'}</td>
+                    <td style="text-align:center;"><span class="status-badge ${isPass ? 'pass-badge' : 'fail-badge'}">${isPass ? 'ผ่าน' : 'ไม่ผ่าน'}</span></td>
+                </tr>
+            `);
+        });
+    }
+
+    function updateStats(data) {
+        const total = data.length;
+        const pass = data.filter(r => (r['สถานะ'] || "").toString().trim() === 'ผ่าน').length;
+        const fail = total - pass;
+        const avg = total > 0 ? (data.reduce((s, r) => s + (parseFloat(r['คะแนน']) || 0), 0) / total).toFixed(1) : "0.0";
+        document.getElementById('statTotal').innerText = total;
+        document.getElementById('statPass').innerText = pass;
+        document.getElementById('statFail').innerText = fail;
+        document.getElementById('statAvg').innerText = avg;
+        myChart.data.datasets[0].data = [pass, fail];
+        myChart.update();
+    }
+
+    function initChart(p, f) {
+        Chart.register(ChartDataLabels);
+        const ctx = document.getElementById('groomingChart').getContext('2d');
+        myChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['ผ่าน', 'ไม่ผ่าน'],
+                datasets: [{ data: [p, f], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 1 }]
+            },
+            options: {
+                cutout: '72%', responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, datalabels: { color: '#fff', font: { weight: '800', size: 9 },
+                formatter: (v, ctx) => {
+                    let sum = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                    return sum > 0 && v > 0 ? ((v*100)/sum).toFixed(0) + '%' : '';
+                } } }
+            }
+        });
+    }
+
+    function downloadJPG() {
+        const container = document.getElementById('reportContainer');
+        const btns = document.querySelector('.btn-group');
+        btns.style.visibility = 'hidden';
+        html2canvas(container, { 
+            scale: 2, 
+            useCORS: true, 
+            width: container.offsetWidth, 
+            height: container.offsetHeight 
+        }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `Grooming_FullReport_${new Date().getTime()}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
+            link.click();
+            btns.style.visibility = 'visible';
+        });
+    }
+</script>
+
+</body>
+</html>
